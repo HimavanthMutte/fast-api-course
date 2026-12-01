@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from fastapi import Cookie, FastAPI, HTTPException, Query, Response
+from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
 from pydantic_core import PydanticCustomError
@@ -79,7 +79,10 @@ class AppCookies(BaseModel):
 
 
 @app.get("/", status_code=200, summary="Get Home Page")
-def root(app_cookies: Annotated[AppCookies, Cookie()]):
+def root(
+    app_cookies: Annotated[AppCookies, Cookie()],
+    user_agent: Annotated[str | None, Header()] = None,
+):
 
     greetings = {
         "en": "Hello, Welcome to our Room Booking Service!",
@@ -91,7 +94,7 @@ def root(app_cookies: Annotated[AppCookies, Cookie()]):
 
     greeting = greetings.get(app_cookies.lang or "en", greetings["en"])
 
-    return {"message": greeting}
+    return {"message": greeting, "user_agent": user_agent}
 
 
 @app.get(
