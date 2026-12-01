@@ -78,10 +78,14 @@ class AppCookies(BaseModel):
     lang: Literal["en", "es", "fr", "de", "it"] = "en"
 
 
+class AppHeaders(BaseModel):
+    user_agent: str | None = None
+
+
 @app.get("/", status_code=200, summary="Get Home Page")
 def root(
     app_cookies: Annotated[AppCookies, Cookie()],
-    user_agent: Annotated[str | None, Header()] = None,
+    user_agent: Annotated[AppHeaders, Header()],
 ):
 
     greetings = {
