@@ -73,12 +73,17 @@ rooms = [
 ]
 
 
-@app.get("/", status_code=200)
+@app.get("/", status_code=200, deprecated=True, summary="Get Home Page")
 def get_home_page():
     return {"message": "This is Home Page!!"}
 
 
-@app.get("/rooms", status_code=200)
+@app.get(
+    "/rooms",
+    status_code=200,
+    summary="Get all rooms",
+    description="Get all rooms with optional search and price filters",
+)
 def get_rooms(
     search: SearchQuery = None,
     max_price: PriceQuery = None,
@@ -94,7 +99,12 @@ def get_rooms(
     return results
 
 
-@app.get("/rooms/{room_id}", status_code=200)
+@app.get(
+    "/rooms/{room_id}",
+    status_code=200,
+    summary="Get a specific room",
+    description="Get details of a room by its ID",
+)
 def get_room(room_id: int):
     for room in rooms:
         if room["id"] == room_id:
