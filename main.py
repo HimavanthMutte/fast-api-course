@@ -1,8 +1,8 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Cookie, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator
+from pydantic import AfterValidator, BaseModel, Field
 from pydantic_core import PydanticCustomError
 
 app = FastAPI(
@@ -73,9 +73,25 @@ rooms = [
 ]
 
 
-@app.get("/", status_code=200, deprecated=True, summary="Get Home Page")
-def get_home_page():
-    return {"message": "This is Home Page!!"}
+class AppCookies(BaseModel):
+    theme: Literal["light", "dark"] = "dark"
+    lang: Literal["en", "es", "fr", "de", "it"] = "en"
+
+
+@app.get("/", status_code=200, summary="Get Home Page")
+def root(app_cookies: Annotated[AppCookies, Cookie()]):
+
+    greetings = {
+        "en": "Hello, Welcome to our Room Booking Service!",
+        "es": "¡Hola, bienvenido a nuestro servicio de reserva de habitaciones!",
+        "fr": "Bonjour, bienvenue dans notre service de réservation de chambres !",
+        "de": "Hallo, willkommen bei unserem Zimmerbuchungsservice!",
+        "it": "Ciao, benvenuto nel nostro servizio di prenotazione camere!",
+    }
+
+    greeting = greetings.get(app_cookies.lang or "en", greetings["en"])
+
+    return {"message": greeting}
 
 
 @app.get(
@@ -110,3 +126,11 @@ def get_room(room_id: int):
         if room["id"] == room_id:
             return room
     raise HTTPException(status_code=404, detail="Room Not Found")
+
+
+@app.get("/preferences", status_code=200, summary="Get Preferences")
+def get_preferences(response: Response):
+    app_cookies = AppCookies()
+    response.set_cookie(key="theme", value=app_cookies.theme)
+    response.set_cookie(key="lang", value=app_cookies.lang)
+    return {"message": "Preferences Set Successfully"}
