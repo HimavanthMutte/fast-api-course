@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 import jwt
@@ -533,6 +534,7 @@ def token_check(request: Request):
         raise HTTPException(status_code=401, detail="Invalid token")
     except Exception as e:
         raise HTTPException(status_code=401, detail=str(e))
+    print(payload)
     return payload
 
 
@@ -660,8 +662,12 @@ def login(
                     status_code=400, detail="Username or Password incorrect"
                 )
             else:
-                payload = user.copy()
+                payload: dict[str, str | int] = dict[str, str | int](user)
                 del payload["password"]
+                # import daatetime,timedelta
+                payload["exp"] = int(
+                    (datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()
+                )
                 token = jwt.encode(payload, "MY_SECRET")
                 return {"message": "Login Succeeded", "token": token}
     raise HTTPException(status_code=400, detail="User not found")
