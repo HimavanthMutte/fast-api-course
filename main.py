@@ -1,7 +1,16 @@
 from typing import Annotated, Literal
 
 import jwt
-from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import (
+    Cookie,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
@@ -507,9 +516,31 @@ def root(
     return {"message": greeting, "user_agent": user_agent}
 
 
+def token_check(request: Request):
+    headers = request.headers
+    authorization_headers = headers.get("Authorization")
+    if not authorization_headers or not authorization_headers.startswith("Bearer "):
+        raise HTTPException(
+            status_code=401, detail="Authorization header missing or invalid"
+        )
+    token = authorization_headers.split(" ")[1]
+    payload = None
+    try:
+        payload = jwt.decode(token, "MY_SECRET", algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token has expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    return payload
+
+
 @app.get("/mansions")
 def get_mansions_pagination(
-    page: int = Query(default=1, ge=1), limit: int = Query(default=10, ge=1)
+    payload: Annotated[dict, Depends(token_check)],
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=10, ge=1),
 ):
     start_index = (page - 1) * limit
     end_index = start_index + limit
@@ -524,6 +555,7 @@ def get_mansions_pagination(
     description="Get all rooms with optional search and price filters",
 )
 def get_rooms(
+    payload: Annotated[dict, Depends(token_check)],
     search: SearchQuery = None,
     max_price: PriceQuery = None,
 ):
@@ -544,7 +576,7 @@ def get_rooms(
     summary="Get a specific room",
     description="Get details of a room by its ID",
 )
-def get_room(room_id: int):
+def get_room(payload: Annotated[dict, Depends(token_check)], room_id: int):
     for room in rooms:
         if room["id"] == room_id:
             return room
@@ -578,21 +610,6 @@ users = [
         "password": "$argon2id$v=19$m=65536,t=3,p=4$SvjkZ3B+gLgYYhB6muQYGg$vArBb7ljNEslLR39k5Y1NJaPh3DeKkMm7wwTU77vLOs",
     },
 ]
-
-
-# accessing token
-def get_current_user(request: Request):
-    headers = request.headers
-    auth_headers = headers.get("Authorization")
-    if auth_headers is None or not auth_headers.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    token = auth_headers.split(" ")[1]
-    try:
-        payload = jwt.decode(token, "MY_SECRET", algorithms=["HS256"])
-        return payload
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Invalid token")
-    return None
 
 
 class User(BaseModel):
