@@ -604,6 +604,30 @@ def register(user_details: User):
     return {"message": "User Added Successfully"}
 
 
+@app.post("/login", status_code=200)
+def login(
+    user_details: User,
+):  # it is better to remove vaidation here for User Class or maybe good which reduces db logic searching
+    for user in users:
+        if (
+            user.get("username") == user_details.username
+            or user.get("email") == user_details.email
+        ):
+            stored_password = user.get("password")
+            is_valid = (
+                password_hasher.verify(user_details.password, stored_password)
+                if stored_password is not None
+                else False
+            )
+            if not is_valid:
+                raise HTTPException(
+                    status_code=400, detail="Username or Password incorrect"
+                )
+            else:
+                return {"message": "Login Succeeded"}
+    raise HTTPException(status_code=400, detail="User not found")
+
+
 @app.get("/preferences", status_code=200, summary="Get Preferences")
 def get_preferences(response: Response):
     app_cookies = AppCookies()
