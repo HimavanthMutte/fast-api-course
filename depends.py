@@ -1,25 +1,29 @@
-from fastapi import Depends, FastAPI, HTTPException
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 app = FastAPI()
 
 
-def secret_check(secret_key: str):
-    if not secret_key:
-        raise HTTPException(status_code=400, detail="Secret key is required")
-    return "Verified"
+def token_check(request: Request):
+    headers = request.headers
+    authorization_headers = headers.get("Authorization")
+    if not authorization_headers:
+        raise HTTPException(status_code=401, detail="Authorization header missing")
+    token = authorization_headers.split(" ")[1]
+    payload = None
+    try:
+        payload = jwt.decode(token, "MY_SECRET_KEY", algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token has expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=str(e))
+    return payload
 
 
 @app.get("/orders")
-def get_orders(secret_key_status: str = Depends(secret_check)):
-    return {"items": ["Coffee", "Tea", "Juice"], "secret_key_status": secret_key_status}
-
-
-@app.get("/users")
-def get_users(secret_key_status: str = Depends(secret_check)):
-    return {
-        "users": ["Alice", "Bob", "Charlie"],
-        "secret_key_status": secret_key_status,
-    }
-
-
-# This leads to duplication of logic instead we can use DEPENDS to avoid duplication of logic and make the code cleaner and more maintainable.
+def get_orders(payload: Annotated[dict, Depends(token_check)]):
+    return {"message": "Orders retrieved successfully", "user": payload}
