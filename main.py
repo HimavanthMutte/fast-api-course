@@ -1,5 +1,6 @@
 from typing import Annotated, Literal
 
+import jwt
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
@@ -604,6 +605,9 @@ def register(user_details: User):
     return {"message": "User Added Successfully"}
 
 
+# two methods - encode() , decode()
+
+
 @app.post("/login", status_code=200)
 def login(
     user_details: User,
@@ -624,7 +628,10 @@ def login(
                     status_code=400, detail="Username or Password incorrect"
                 )
             else:
-                return {"message": "Login Succeeded"}
+                payload = user.copy()
+                del payload["password"]
+                token = jwt.encode(payload, "MY_SECRET")
+                return {"message": "Login Succeeded", "token": token}
     raise HTTPException(status_code=400, detail="User not found")
 
 
