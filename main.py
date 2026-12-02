@@ -2,7 +2,8 @@ from typing import Annotated, Literal
 
 from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, Field
+from pwdlib import PasswordHash
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from pydantic_core import PydanticCustomError
 
 app = FastAPI(
@@ -547,6 +548,60 @@ def get_room(room_id: int):
         if room["id"] == room_id:
             return room
     raise HTTPException(status_code=404, detail="Room Not Found")
+
+
+users = [
+    {
+        "username": "alice_w",
+        "email": "alice.w@example.com",
+        "password": "$argon2id$v=19$m=65536,t=3,p=4$xZ8ltyXW4GyVEKjJvXpmaw$Dq/ea8mMPeAzQUmku4e++8HvKkpgPRitEu+lbmL/v4I",
+    },
+    {
+        "username": "bob_miller",
+        "email": "bob.miller@example.com",
+        "password": "$argon2id$v=19$m=65536,t=3,p=4$gBY2poIkGn5k2fbUzjwhwg$zhm8zrJ35xTi1ORFpVghytqb/jfGFhkPH3K5XzrRh2s",
+    },
+    {
+        "username": "charlie_k",
+        "email": "charlie.k@example.com",
+        "password": "$argon2id$v=19$m=65536,t=3,p=4$YLV+Z8KW0hF0E+L8NUC3DQ$bGfZGIIJUgHs8ECQ4PZ0fDzM5CqXUw2g7kCb5wTLnHE",
+    },
+    {
+        "username": "diana_prince",
+        "email": "diana.prince@example.com",
+        "password": "$argon2id$v=19$m=65536,t=3,p=4$qC2ifeBIaogvAQx4OyOnsQ$CZEA4xZ0iyIlb2D8IfQ8wCS4aEQaDgV+X/Ojb1GU5JM",
+    },
+    {
+        "username": "evan_stone",
+        "email": "evan.stone@example.com",
+        "password": "$argon2id$v=19$m=65536,t=3,p=4$SvjkZ3B+gLgYYhB6muQYGg$vArBb7ljNEslLR39k5Y1NJaPh3DeKkMm7wwTU77vLOs",
+    },
+]
+
+
+class User(BaseModel):
+    username: str = Field(min_length=3, max_length=15)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=20)
+
+
+password_hasher = PasswordHash.recommended()
+
+
+@app.post("/register", status_code=201)
+def register(user_details: User):
+    for user in users:
+        if user.get("username") == user_details.username:
+            raise HTTPException(status_code=400, detail="username already taken")
+        if user.get("email") == user_details.email:
+            raise HTTPException(status_code=400, detail="email already registered")
+    hashed_password = password_hasher.hash(user_details.password)
+
+    user_details.password = hashed_password
+
+    users.append(user_details.model_dump())
+    print(users[-1])
+    return {"message": "User Added Successfully"}
 
 
 @app.get("/preferences", status_code=200, summary="Get Preferences")
