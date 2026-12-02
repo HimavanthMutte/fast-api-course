@@ -12,6 +12,7 @@ from fastapi import (
     Request,
     Response,
 )
+from fastapi.security import OAuth2PasswordBearer
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
@@ -23,6 +24,8 @@ app = FastAPI(
     version="1.0.0",
     contact={"name": "himu", "email": "xyz@gmail.com"},
 )
+
+oauth2_schema = OAuth2PasswordBearer(tokenUrl="login")
 
 
 def fail_if_funny(search):
@@ -517,14 +520,7 @@ def root(
     return {"message": greeting, "user_agent": user_agent}
 
 
-def token_check(request: Request):
-    headers = request.headers
-    authorization_headers = headers.get("Authorization")
-    if not authorization_headers or not authorization_headers.startswith("Bearer "):
-        raise HTTPException(
-            status_code=401, detail="Authorization header missing or invalid"
-        )
-    token = authorization_headers.split(" ")[1]
+def token_check(token: Annotated[str, Depends(oauth2_schema)]):
     payload = None
     try:
         payload = jwt.decode(token, "MY_SECRET", algorithms=["HS256"])
