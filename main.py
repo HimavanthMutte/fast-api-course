@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 
 import jwt
-from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
@@ -578,6 +578,21 @@ users = [
         "password": "$argon2id$v=19$m=65536,t=3,p=4$SvjkZ3B+gLgYYhB6muQYGg$vArBb7ljNEslLR39k5Y1NJaPh3DeKkMm7wwTU77vLOs",
     },
 ]
+
+
+# accessing token
+def get_current_user(request: Request):
+    headers = request.headers
+    auth_headers = headers.get("Authorization")
+    if auth_headers is None or not auth_headers.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    token = auth_headers.split(" ")[1]
+    try:
+        payload = jwt.decode(token, "MY_SECRET", algorithms=["HS256"])
+        return payload
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    return None
 
 
 class User(BaseModel):
