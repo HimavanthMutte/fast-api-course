@@ -17,6 +17,10 @@ from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from pydantic_core import PydanticCustomError
+from sqlmodel import Session
+
+import crud
+import schemas
 
 app = FastAPI(
     title="rent-a-room",
@@ -546,26 +550,31 @@ def get_mansions_pagination(
     return requested_data
 
 
+def get_db():
+    from database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 @app.get(
     "/rooms",
     status_code=200,
     summary="Get all rooms",
     description="Get all rooms with optional search and price filters",
+    response_model=list[schemas.GetRoomResponse],
 )
 def get_rooms(
     payload: Annotated[dict, Depends(token_check)],
+    db: Annotated[Session, Depends(get_db)],
     search: SearchQuery = None,
     max_price: PriceQuery = None,
 ):
-    results = rooms.copy()
-
-    if search:
-        results = [room for room in results if search.lower() in room["name"].lower()]
-
-    if max_price is not None:
-        results = [room for room in results if room["price"] <= max_price]
-
-    return results
+    rooms = crud.get_rooms(db, limit=10, skip=0, search=search, max_price=max_price)
+    return rooms
 
 
 @app.get(
