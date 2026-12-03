@@ -1,13 +1,10 @@
-from sqlmodel import SQLModel, create_engine
+from sqlalchemy import create_engine
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-import models
+SQL_URL = "sqlite:///./test.db"
 
-sql_file_name = "database.db"
+engine = create_engine(SQL_URL, connect_args={"check_same_thread": False})
 
-sql_url = f"sqlite:///{sql_file_name}"
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-engine = create_engine(sql_url, echo=True)
-
-
-def create_db_and_table():
-    SQLModel.metadata.create_all(engine)
+Base = declarative_base()
